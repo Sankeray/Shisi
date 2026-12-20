@@ -12,9 +12,9 @@ function panel(config, save) {
       </div>
       <div class="inline-drawer-content">
         <div class="ss-pane">
-          <label class="ss-line"><strong>自动解析思维链</strong><input type="checkbox" data-master></label>
+          <button type="button" class="ss-line ss-switch" role="switch" data-master><strong>自动解析思维链</strong></button>
           <small>自动处理新回复和保存的编辑。无需开启酒馆自动解析。</small>
-          <small data-log>等待新回复 · 0.1.1</small>
+          <small data-log>等待新回复 · 0.1.2</small>
           <div class="ss-list"></div>
           <section><button type="button" data-fold aria-expanded="false">＋ 添加格式</button><div hidden>
             <label>前缀<input type="text" class="text_pole" data-start placeholder="例如 &lt;reason&gt;" maxlength="128" autocapitalize="off"></label>
@@ -38,42 +38,84 @@ function panel(config, save) {
     </div>`;
     const q = s => root.querySelector(s);
     const status = q('[role=status]');
-    for (const button of root.querySelectorAll('[data-fold]')) {
+    // Capture the extension pane before native focus or delegated handlers move it.
+    const win = root.ownerDocument.defaultView;
+    let positions = [], frame = 0, timers = [];
+    const interrupt = ['wheel','pointerdown','touchstart','touchmove','keydown'];
+    function cancelHold() {
+        if (frame) win.cancelAnimationFrame(frame);
+        frame = 0;
+        timers.forEach(id => win.clearTimeout(id));
+        timers = [];
+        for (const name of interrupt) document.removeEventListener(name, cancelHold, true);
+        positions = [];
+    }
+    function remember() {
+        cancelHold();
+        for (let el = root.parentElement; el; el = el.parentElement) {
+            if (el.scrollTop > 0) positions.push([el,el.scrollTop]);
+        }
+    }
+    function restore() {
+        if (!root.isConnected) return cancelHold();
+        for (const [el,y] of positions) {
+            if (el.isConnected && Math.abs(el.scrollTop - y) > 1) {
+                if (el.scrollTo) el.scrollTo({top:y, behavior:'instant'});
+                else el.scrollTop = y;
+            }
+        }
+    }
+    function protect(button, action) {
+        button.addEventListener('pointerdown', remember);
+        button.addEventListener('pointercancel', cancelHold);
+        button.addEventListener('mousedown', e => e.preventDefault());
         button.onclick = e => {
             e.stopPropagation();
-            const area = button.nextElementSibling;
-            const pos = [];
-            for(let el=root.parentElement; el; el=el.parentElement) {
-                if (el.scrollTop) pos.push([el,el.scrollTop]);
-            }
-            area.hidden = !area.hidden;
-            button.setAttribute('aria-expanded', String(!area.hidden));
-            const restore = () => {
-                if (!root.isConnected) return;
-                for (const [el,y] of pos) if (!el.scrollTop) el.scrollTop = y;
-            };
+            if (!positions.length || timers.length) remember();
+            action();
+            if (!positions.length) return;
+            for (const name of interrupt) document.addEventListener(name, cancelHold, {capture:true, passive:true});
             restore();
-            globalThis.requestAnimationFrame?.(restore);
+            if (win.requestAnimationFrame) frame = win.requestAnimationFrame(restore);
+            timers = [45,120,260,450].map(ms => win.setTimeout(() => {
+                restore();
+                if (ms === 450) cancelHold();
+            }, ms));
         };
     }
-    const master = q('[data-master]');
-    master.checked = config.enabled;
-    master.onchange = () => { config.enabled = master.checked; save(); };
+    for (const button of root.querySelectorAll('[data-fold]')) {
+        protect(button, () => {
+            const area = button.nextElementSibling;
+            area.hidden = !area.hidden;
+            button.setAttribute('aria-expanded', String(!area.hidden));
+        });
+    }
+    function bindSwitch(button, target) {
+        button.type = 'button';
+        button.classList.add('ss-switch');
+        button.setAttribute('role','switch');
+        const sync = () => button.setAttribute('aria-checked',String(!!target.enabled));
+        sync();
+        protect(button, () => {
+            target.enabled = !target.enabled;
+            sync();
+            q('.ss-result').textContent = '';
+            save();
+        });
+    }
+    bindSwitch(q('[data-master]'),config);
     function render() {
         q('.ss-list').replaceChildren();
         q('.ss-result').textContent = '';
         config.rules.forEach((r,i) => {
             const row = document.createElement('div');
             row.className = 'ss-line';
-            const label = document.createElement('label');
-            const check = document.createElement('input');
-            check.type = 'checkbox';
-            check.checked = r.enabled;
-            check.onchange = () => { r.enabled = check.checked; save(); q('.ss-result').textContent = ''; };
+            const toggle = document.createElement('button');
             const name = document.createElement('span');
             name.textContent = r.start + ' … ' + r.end;
-            label.append(check, name);
-            row.append(label);
+            toggle.append(name);
+            bindSwitch(toggle,r);
+            row.append(toggle);
             if (!defaults.some(d => d.start === r.start && d.end === r.end)) {
                 const del = document.createElement('button');
                 del.type = 'button';
@@ -104,7 +146,7 @@ function panel(config, save) {
             : '没有识别到完整的思维链和正文，将保留原文。';
     };
     render();
-    return root;
+    return {root, cancelHold};
 }
 
 export function onEnable() {
@@ -124,7 +166,7 @@ export function onEnable() {
     const config = ctx.extensionSettings.shisi ??= {};
     config.enabled ??= true;
     config.rules ??= structuredClone(defaults);
-    const root = panel(config, () => context().saveSettingsDebounced());
+    const {root,cancelHold} = panel(config, () => context().saveSettingsDebounced());
     host.append(root);
     const types = ctx.eventTypes ?? ctx.event_types;
     const log = root.querySelector('[data-log]');
@@ -166,7 +208,7 @@ export function onEnable() {
         pending=null; preview.textContent=''; apply.hidden=true;
     }
     floor.oninput=invalidate;
-    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.1';});
+    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.2';});
     function busy(c){return c.streamingProcessor && !c.streamingProcessor.isFinished;}
     root.querySelector('[data-check]').onclick=()=>{
         invalidate();
@@ -194,7 +236,7 @@ export function onEnable() {
             if(context().chat[t.id]===t.m) preview.textContent=log.textContent='#'+t.id+' · 识思已解析';
         }catch{preview.textContent='内存已修改，但刷新或保存失败，请检查这一层';}
     };
-    dispose = () => { for(const [event,fn] of links) off.call(bus,event,fn); invalidate(); root.remove(); };
+    dispose = () => { cancelHold(); for(const [event,fn] of links) off.call(bus,event,fn); invalidate(); root.remove(); };
 }
 export function onDisable() {
     document.removeEventListener('DOMContentLoaded', onEnable);
