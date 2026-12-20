@@ -1,0 +1,11 @@
+{
+  "display_name": "识思",
+  "author": "识思",
+  "version": "0.1.0",
+  "loading_order": 180,
+  "js": "index.js",
+  "css": "style.css",
+  "dependencies": [],
+  "auto_update": false,
+  "hooks": {"enable": "onEnable", "disable": "onDisable"}
+}
