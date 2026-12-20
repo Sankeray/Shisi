@@ -8,7 +8,7 @@
     color: var(--SmartThemeBodyColor, inherit);
     line-height: 1.5;
 }
-#shisi_settings :is(.ss-list,details) {
+#shisi_settings :is(.ss-list,section) {
     border: 1px solid var(--ss-edge);
     border-radius: 14px;
     padding: 0 12px;
@@ -24,15 +24,21 @@
 }
 #shisi_settings .ss-line {justify-content: space-between; padding: 4px 0}
 #shisi_settings .ss-line + .ss-line {border-top: 1px solid var(--ss-edge)}
-#shisi_settings :is(label,summary,button) {cursor:pointer}
-#shisi_settings summary {padding: 12px 0; font-weight: 600}
-#shisi_settings details[open] {padding-bottom:12px}
+#shisi_settings :is(label,button) {cursor:pointer}
+#shisi_settings [data-fold] {padding: 12px 0; font-weight:600; text-align:left; background:transparent; border:0}
+#shisi_settings section>div {padding-bottom:12px}
 #shisi_settings button {
     min-height: 40px; padding: 6px 12px; color: inherit; font: inherit;
     background: var(--ss-fill); border: 1px solid var(--ss-edge); border-radius: 12px;
     flex: none;
 }
-#shisi_settings details button, #shisi_settings .text_pole {display:block;width:100%;box-sizing:border-box;margin:6px 0}
+#shisi_settings section button, #shisi_settings .text_pole {display:block;width:100%;box-sizing:border-box;margin:6px 0}
 #shisi_settings input[type=checkbox] {flex:none; width:20px; height:20px}
 #shisi_settings .ss-result {white-space:pre-wrap;overflow-wrap:anywhere;max-height:36vh;overflow:auto}
 #shisi_settings [role=status]:empty {display:none}
+
+#shisi_settings [hidden] {display:none!important}
+#shisi_settings [data-fold]::after {content:"﹀"; float:right}
+#shisi_settings [data-fold][aria-expanded=true]::after {content:"︿"}
+#shisi_settings .ss-pane {overflow-anchor:none}
+#shisi_settings [data-log] {overflow-wrap:anywhere; opacity:.85}

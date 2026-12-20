@@ -37,7 +37,8 @@ export function parse(text, rules) {
             if (token !== pair.start) return null;
             // Do not take a tag quoted in dialogue or ordinary inline prose.
             const before = text.slice(offset, i);
-            if (before.trim() && !/\n[\t ]*$/.test(before)) return null;
+            const lead = before.replace(/<completion_check\b[^<>]*\/\s*>/gi,'').replace(/[\u200b-\u200d\ufeff]/g,'');
+            if (lead.trim() && !/\n[^\S\n]*$/.test(lead)) return null;
             body.push(before);
             active = pair;
             from = i + token.length;
@@ -57,8 +58,15 @@ export function parse(text, rules) {
     return { mes, blocks };
 }
 
+export function isRole(message) {
+    if (!message || message.is_user || typeof message.mes !== 'string') return false;
+    if (!message.is_system) return true;
+    return !message.extra?.type && !message.extra?.tool_invocations && !message.extra?.isSmallSys &&
+        !!(message.name || message.gen_started || message.extra?.model) && !/^(system|系统)$/i.test(message.name || '');
+}
+
 export function extract(message, rules) {
-    if (!message || message.is_user || message.is_system || typeof message.mes !== 'string') return false;
+    if (!isRole(message) || (message.extra?.reasoning_signature && message.extra?.reasoning)) return false;
     const parsed = parse(message.mes, rules);
     if (!parsed) return false;
     const extra = message.extra ?? {};
