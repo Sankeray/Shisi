@@ -1,6 +1,6 @@
 # 识思 0.1.0
 
-适用于手机本地 SillyTavern 的独立浏览器扩展。无需酒馆助手或侧边栏。按 SillyTavern release 分支核对接口，尚未在所有手机版本上实测。
+适用于手机本地 SillyTavern 的扩展。按 SillyTavern release 分支核对接口，尚未在所有手机版本上实测。
 
 ## 安装与更新
 
