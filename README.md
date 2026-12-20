@@ -30,3 +30,5 @@
 
 先用试解析检查一段完整回复，再在测试聊天中验证普通与流式生成、重新生成、切换候选回复、刷新后推理是否保留、自定义格式是否保留、关闭和重新启用。扩展依赖 SillyTavern.getContext()、eventSource、MESSAGE_RECEIVED、chat、extensionSettings、saveSettingsDebounced 和 updateMessageBlock。界面使用酒馆扩展抽屉。无外部服务。
 
+## 致谢
+整个脚本的内容及上述简介内容均来自 GPT6.3-Astra。我负责提供修改意见和使用需求，GPT 负责编写代码。正在缓慢修bug中，龟速更新。
