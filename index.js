@@ -14,7 +14,12 @@ function panel(config, save) {
         <div class="ss-pane">
           <button type="button" class="ss-line ss-switch" role="switch" data-master><strong>自动解析思维链</strong></button>
           <small>自动处理新回复和保存的编辑。无需开启酒馆自动解析。</small>
-          <small data-log>等待新回复 · 0.1.2</small>
+          <small data-log>等待新回复 · 0.1.3</small>
+          <div class="ss-tools">
+            <button type="button" data-manage aria-expanded="false">整理格式</button>
+            <button type="button" data-restore hidden>补回默认格式</button>
+          </div>
+          <small data-note role="status" aria-live="polite"></small>
           <div class="ss-list"></div>
           <section><button type="button" data-fold aria-expanded="false">＋ 添加格式</button><div hidden>
             <label>前缀<input type="text" class="text_pole" data-start placeholder="例如 &lt;reason&gt;" maxlength="128" autocapitalize="off"></label>
@@ -104,7 +109,33 @@ function panel(config, save) {
         });
     }
     bindSwitch(q('[data-master]'),config);
+    const manage = q('[data-manage]'), restoreDefaults = q('[data-restore]');
+    const note = q('[data-note]');
+    let editing = false;
+    protect(manage, () => {
+        editing = !editing;
+        manage.setAttribute('aria-expanded',String(editing));
+        manage.textContent = editing ? '完成' : '整理格式';
+        note.textContent = '';
+        render();
+    });
+    const missing = () => defaults.filter(d => !config.rules.some(r => r.start === d.start && r.end === d.end));
+    protect(restoreDefaults, () => {
+        const absent = missing();
+        let count = 0;
+        for (const d of absent) {
+            if (validate(d.start,d.end,config.rules)) continue;
+            config.rules.push({...d});
+            count++;
+        }
+        if (count) save();
+        render();
+        note.textContent = '已补回 ' + count + ' 项' + (count < absent.length ? '，已跳过与现有标签冲突的格式' : '');
+    });
     function render() {
+        restoreDefaults.hidden = !editing || !missing().length;
+        if (!config.rules.length) note.textContent = '暂无格式，请添加格式或在整理中补回默认项。';
+        q('.ss-list').hidden = !config.rules.length;
         q('.ss-list').replaceChildren();
         q('.ss-result').textContent = '';
         config.rules.forEach((r,i) => {
@@ -116,16 +147,36 @@ function panel(config, save) {
             toggle.append(name);
             bindSwitch(toggle,r);
             row.append(toggle);
-            if (!defaults.some(d => d.start === r.start && d.end === r.end)) {
-                const del = document.createElement('button');
-                del.type = 'button';
-                del.textContent = '删除';
-                del.onclick = () => {
+            if (editing) {
+                row.classList.add('ss-edit');
+                const actions = document.createElement('div');
+                actions.className = 'ss-actions';
+                function control(cmd, title, disabled, action) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = title;
+                    btn.dataset.action = cmd;
+                    btn.disabled = disabled;
+                    btn.setAttribute('aria-label', title + ' ' + r.start);
+                    protect(btn, action);
+                    actions.append(btn);
+                }
+                function move(dest) {
+                    if (dest < 0 || dest >= config.rules.length) return;
+                    config.rules.splice(i,1);
+                    config.rules.splice(dest,0,r);
+                    save(); render();
+                    note.textContent = r.start + ' 已移至第 ' + (dest+1) + ' 项';
+                }
+                control('up','上移',i===0,()=>move(i-1));
+                control('down','下移',i===config.rules.length-1,()=>move(i+1));
+                control('delete','删除',false,()=>{
                     if (!confirm('删除格式 ' + r.start + ' … ' + r.end + '？')) return;
-                    config.rules.splice(i, 1);
-                    save(); render(); status.textContent = '已删除格式';
-                };
-                row.append(del);
+                    config.rules.splice(i,1);
+                    note.textContent = '已删除 ' + r.start;
+                    save(); render();
+                });
+                row.append(actions);
             }
             q('.ss-list').append(row);
         });
@@ -135,6 +186,7 @@ function panel(config, save) {
         const error = validate(start, end, config.rules);
         if (error) { status.textContent = error; return; }
         config.rules.push({start, end, enabled: true});
+        note.textContent = '';
         q('[data-start]').value = q('[data-end]').value = '';
         save(); render(); const toggle=q('[data-fold]'); toggle.nextElementSibling.hidden=true; toggle.setAttribute('aria-expanded','false');
         status.textContent = '已添加并启用';
@@ -208,7 +260,7 @@ export function onEnable() {
         pending=null; preview.textContent=''; apply.hidden=true;
     }
     floor.oninput=invalidate;
-    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.2';});
+    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.3';});
     function busy(c){return c.streamingProcessor && !c.streamingProcessor.isFinished;}
     root.querySelector('[data-check]').onclick=()=>{
         invalidate();

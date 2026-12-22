@@ -61,3 +61,10 @@
         color-mix(in srgb,currentColor 32%,transparent);
 }
 #shisi_settings button.ss-switch:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+
+#shisi_settings .ss-tools, #shisi_settings .ss-actions {display:flex; gap:8px; width:100%; min-width:0}
+#shisi_settings .ss-line.ss-edit {flex-direction:column; gap:4px; padding:6px 0 12px}
+#shisi_settings :is(.ss-tools,.ss-actions) button {flex:1 1 0; min-width:0; padding-inline:4px; min-height:42px; font-size:14px}
+#shisi_settings .ss-actions button:disabled {opacity:.36; cursor:default}
+#shisi_settings [data-note] {overflow-wrap:anywhere}
+#shisi_settings [data-note]:empty {display:none}
