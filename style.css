@@ -68,3 +68,10 @@
 #shisi_settings .ss-actions button:disabled {opacity:.36; cursor:default}
 #shisi_settings [data-note] {overflow-wrap:anywhere}
 #shisi_settings [data-note]:empty {display:none}
+
+#shisi_settings .ss-editor {display:grid; gap:8px; width:100%; min-width:0; grid-template-columns:minmax(0,1fr); padding:6px 0}
+#shisi_settings .ss-editor input {min-width:0; font-size:16px; min-height:40px}
+#shisi_settings .ss-editor [data-save] {background:color-mix(in srgb,currentColor 14%,transparent); font-weight:600}
+#shisi_settings .ss-editor [role=alert] {font-weight:600}
+#shisi_settings .ss-edit > .ss-actions {gap:5px}
+#shisi_settings .ss-edit > .ss-actions button {padding-inline:1px; white-space:nowrap}

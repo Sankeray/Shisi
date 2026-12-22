@@ -14,7 +14,7 @@ function panel(config, save) {
         <div class="ss-pane">
           <button type="button" class="ss-line ss-switch" role="switch" data-master><strong>自动解析思维链</strong></button>
           <small>自动处理新回复和保存的编辑。无需开启酒馆自动解析。</small>
-          <small data-log>等待新回复 · 0.1.3</small>
+          <small data-log>等待新回复 · 0.1.4</small>
           <div class="ss-tools">
             <button type="button" data-manage aria-expanded="false">整理格式</button>
             <button type="button" data-restore hidden>补回默认格式</button>
@@ -132,6 +132,56 @@ function panel(config, save) {
         render();
         note.textContent = '已补回 ' + count + ' 项' + (count < absent.length ? '，已跳过与现有标签冲突的格式' : '');
     });
+    function editRule(row, rule) {
+        const editor = document.createElement('div');
+        editor.className = 'ss-editor';
+        editor.innerHTML = `
+            <label>前缀<input class="text_pole" data-edit-start type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="128"></label>
+            <label>后缀<input class="text_pole" data-edit-end type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="128"></label>
+            <small role="alert" hidden></small>
+            <div class="ss-actions">
+                <button type="button" data-cancel>取消</button>
+                <button type="button" data-save>保存修改</button>
+            </div>`;
+        const first = editor.querySelector('[data-edit-start]');
+        const last = editor.querySelector('[data-edit-end]');
+        const error = editor.querySelector('[role=alert]');
+        first.value = rule.start;
+        last.value = rule.end;
+        const locked = [...root.querySelectorAll('[data-action], [data-add], [data-manage], [data-restore]')].filter(b => !b.disabled);
+        locked.forEach(b => b.disabled = true);
+        note.textContent = '';
+        row.append(editor);
+        function close() {
+            locked.forEach(b => b.disabled = false);
+            editor.remove();
+        }
+        function submit() {
+            const start = first.value.trim(), end = last.value.trim();
+            const problem = validate(start, end, config.rules.filter(other => other !== rule));
+            if (problem) {
+                error.textContent = problem;
+                error.hidden = false;
+                return;
+            }
+            close();
+            if (rule.start === start && rule.end === end) return;
+            rule.start = start;
+            rule.end = end;
+            save();
+            render();
+            note.textContent = '已保存 ' + start + ' … ' + end;
+        }
+        protect(editor.querySelector('[data-cancel]'), close);
+        protect(editor.querySelector('[data-save]'), submit);
+        editor.onkeydown = e => {
+            e.stopPropagation();
+            if (e.isComposing) return;
+            if (e.key === 'Escape') { e.preventDefault(); close(); }
+            if (e.key === 'Enter' && e.target === first) { e.preventDefault(); last.focus(); }
+            else if (e.key === 'Enter' && e.target === last) { e.preventDefault(); submit(); }
+        };
+    }
     function render() {
         restoreDefaults.hidden = !editing || !missing().length;
         if (!config.rules.length) note.textContent = '暂无格式，请添加格式或在整理中补回默认项。';
@@ -170,6 +220,7 @@ function panel(config, save) {
                 }
                 control('up','上移',i===0,()=>move(i-1));
                 control('down','下移',i===config.rules.length-1,()=>move(i+1));
+                control('edit','编辑',false,()=>editRule(row,r));
                 control('delete','删除',false,()=>{
                     if (!confirm('删除格式 ' + r.start + ' … ' + r.end + '？')) return;
                     config.rules.splice(i,1);
@@ -260,7 +311,7 @@ export function onEnable() {
         pending=null; preview.textContent=''; apply.hidden=true;
     }
     floor.oninput=invalidate;
-    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.3';});
+    listen(types.CHAT_CHANGED,()=>{invalidate();floor.value='';log.textContent='等待新回复 · 0.1.4';});
     function busy(c){return c.streamingProcessor && !c.streamingProcessor.isFinished;}
     root.querySelector('[data-check]').onclick=()=>{
         invalidate();
